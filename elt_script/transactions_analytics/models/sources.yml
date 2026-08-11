@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: destination_db
+    description: "Raw data from the destination PostgreSQL database."
+    database: destination_db
+    schema: public
+    tables:
+      - name: merchants
+        description: "List of merchants."
+      - name: customers
+        description: "List of customers."
+      - name: merchant_balance_history
+        description: "List of merchant balance history."
+      - name: merchant_transactions
+        description: "List of merchant transactions"
+

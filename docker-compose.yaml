@@ -1,0 +1,234 @@
+version: '3'
+
+x-airflow-common-env: &airflow-common-env
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow_postgres/airflow
+  AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+  AIRFLOW__CORE__FERNET_KEY: jli3plZVpWrKi5sT-ERdsgiqSmvLVCvOl0V0kMPCAn0=
+  AIRFLOW__API__SECRET_KEY: fc73ae0388c14fcd6e31fd599cbbda11e4a7da76990c1f153fe8f274d36ac082777480e4ca9528b08021bc0744712dcfb8c9ab95678199bcab24f951a1b456dd
+  AIRFLOW__API_AUTH__JWT_SECRET: fc73ae0388c14fcd6e31fd599cbbda11e4a7da76990c1f153fe8f274d36ac082777480e4ca9528b08021bc0744712dcfb8c9ab95678199bcab24f951a1b456dd
+
+services:
+  source_postgres: 
+    image: postgres:15
+    ports:
+      ["5433:5432"]
+    networks:
+      [elt_network]
+    environment: 
+      POSTGRES_DB: source_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secret
+    volumes: 
+      - ./source_db_init/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 5
+
+  destination_postgres: 
+    image: postgres:15
+    ports:
+      ["5434:5432"]
+    networks:
+      [elt_network]
+    environment: 
+      POSTGRES_DB: destination_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secret
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 5
+  
+  # elt_script:
+  #   build:
+  #     context: ./elt_script
+  #     dockerfile: Dockerfile
+  #   command: [ "python", "app.py" ]
+  #   networks:
+  #     [elt_network]
+  #   depends_on:
+  #     source_postgres:
+  #       condition: service_healthy
+  #     destination_postgres:
+  #       condition: service_healthy
+
+  # dbt:
+  #   build: 
+  #     context: .
+  #     dockerfile: Dockerfiledbt
+  #   command: [ "dbt", "run", "--profiles-dir", "/root/.dbt", "--project-dir", "/dbt" ]
+  #   networks:
+  #     [elt_network]
+  #   volumes:
+  #     - ./elt_script/transactions_analytics:/dbt
+  #     - ~/.dbt:/root/.dbt
+  #   depends_on:
+  #     elt_script:
+  #       condition: service_completed_successfully
+  #   environment:
+  #     DBT_PROFILE: transactions_analytics
+  #     DBT_TARGET: dev
+
+  airflow_postgres:
+    image: postgres:15
+    networks:
+      [elt_network]
+    environment:
+      - POSTGRES_USER=airflow
+      - POSTGRES_PASSWORD=airflow
+      - POSTGRES_DB=airflow
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 5
+
+  init_airflow:
+    build:
+      context: .
+      dockerfile: Dockerfileairflow
+    depends_on:
+      airflow_postgres:
+        condition: service_healthy
+    networks:
+      [ elt_network ]
+    environment:
+      <<: *airflow-common-env
+    command: 
+      - bash
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username airflow \
+          --password password \
+          --firstname John \
+          --lastname Doe \
+          --role Admin \
+          --email admin@example.com
+
+  airflow_api_server:
+    build:
+      context: .
+      dockerfile: Dockerfileairflow
+    depends_on:
+      init_airflow:
+        condition: service_completed_successfully
+    networks:
+      [elt_network]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./elt_script:/opt/airflow/elt
+      - ./elt_script/custom_postgres:/opt/dbt
+      - ~/.dbt:/root/.dbt
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      <<: *airflow-common-env
+      LOAD_EX: n
+      EXECUTOR: local
+    ports:
+      - "8080:8080"
+    command: api-server
+
+  airflow_scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfileairflow
+    depends_on:
+      init_airflow:
+        condition: service_completed_successfully
+    networks:
+      [elt_network]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./elt_script:/opt/airflow/elt
+      - ./elt_script/custom_postgres:/opt/dbt
+      - ~/.dbt:/root/.dbt
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      <<: *airflow-common-env
+      LOAD_EX: n
+      EXECUTOR: local
+      AIRFLOW__API__BASE_URL: http://airflow_api_server:8080
+    command: scheduler
+
+  airflow_dag_processor:
+    build:
+      context: .
+      dockerfile: Dockerfileairflow
+    depends_on:
+      init_airflow:
+        condition: service_completed_successfully
+    networks:
+      - elt_network
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./elt_script:/opt/airflow/elt
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      <<: *airflow-common-env
+      AIRFLOW__API__BASE_URL: http://airflow_api_server:8080
+    command: dag-processor
+
+  airflow_triggerer:
+    build:
+      context: .
+      dockerfile: Dockerfileairflow
+    depends_on:
+      init_airflow:
+        condition: service_completed_successfully
+    networks:
+      - elt_network
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+    environment:
+      <<: *airflow-common-env
+    command: triggerer
+
+#   meltano:
+#     build:
+#       context: .
+#       dockerfile: Dockerfilemeltano
+#     working_dir: /project
+#     volumes:
+#       - ./meltano/meltano.yml:/project/meltano.yml
+#       - meltano_data:/project/.meltano
+#     depends_on:
+#       source_postgres:
+#         condition: service_healthy
+#       destination_postgres:
+#         condition: service_healthy
+#     networks:
+#       - elt_network
+#     command: ["run", "tap-postgres", "target-postgres"]
+
+# volumes:
+#   meltano_data:
+
+  metabase:
+    image: metabase/metabase:latest
+    container_name: metabase
+    ports:
+      - "3000:3000"
+    environment:
+      MB_DB_TYPE: h2
+    depends_on:
+      destination_postgres:
+        condition: service_healthy
+    networks:
+      - elt_network
+    volumes:
+      - metabase-data:/metabase-data
+  
+volumes:
+  metabase-data:
+
+networks:
+  elt_network:
+    driver: bridge

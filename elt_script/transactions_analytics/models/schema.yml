@@ -1,0 +1,224 @@
+
+version: 2
+
+models:
+  - name: merchants
+    description: "This table contains details about merchants"
+    columns:
+      - name: id
+        description: "Unique identifier for the merchant"
+        tests:
+          - unique
+          - not_null
+
+      - name: first_name
+        description: "First name of the merchant"
+        tests:
+          - not_null
+        
+      - name: last_name
+        description: "Last name of the merchant"
+        tests:
+          - not_null
+
+      - name: email
+        description: "Email of the merchant"
+        tests:
+          - not_null
+
+      - name: country
+        description: "Country of the merchant"
+        tests:
+          - not_null
+
+      - name: city
+        description: "City of the merchant"
+        tests:
+          - not_null
+
+      - name: created_at
+        description: "Datetime merchant was created"
+
+      - name: updated_at
+        description: "Datetime merchant details was updated"
+
+
+  - name: customers
+    description: "This table contains details about customers"
+    columns:
+      - name: id
+        description: "Unique identifier for the customer"
+        tests:
+          - unique
+          - not_null
+
+      - name: first_name
+        description: "First name of the customer"
+        tests:
+          - not_null
+        
+      - name: last_name
+        description: "Last name of the customer"
+        tests:
+          - not_null
+
+      - name: email
+        description: "Email of the customer"
+        tests:
+          - not_null
+
+      - name: country
+        description: "Country of the customer"
+        tests:
+          - not_null
+
+      - name: city
+        description: "City of the customer"
+        tests:
+          - not_null
+
+      - name: created_at
+        description: "Datetime customer was created"
+        tests:
+          - not_null
+
+      - name: updated_at
+        description: "Datetime customer details was updated"
+        tests:
+          - not_null
+
+
+  - name: merchant_balance_history
+    description: "This table contains details about merchant balance"
+    columns:
+      - name: id
+        description: "Unique identifier for the merchant balance"
+        tests:
+          - unique
+          - not_null
+
+      - name: merchant_id
+        description: "Reference id mapping to the merchant table"
+        tests:
+          - not_null
+        
+      - name: balance_before
+        description: "Merchant balance before"
+        tests:
+          - not_null
+
+      - name: balance_after
+        description: "Merchant balance after"
+        tests:
+          - not_null
+
+      - name: note
+        description: "Note or description for the change in balance"
+        tests:
+          - not_null
+
+      - name: created_at
+        description: "Balance creation timestamp"
+        tests:
+          - not_null
+
+
+  - name: merchant_transactions
+    description: "This table contains details about merchant transactions"
+    columns:
+      - name: id
+        description: "Unique identifier for a transaction"
+        tests:
+          - unique
+          - not_null
+
+      - name: merchant_id
+        description: "Reference id mapping to the merchant table"
+        tests:
+          - not_null
+
+      - name: customer_id
+        description: "Reference id mapping to the customer table"
+        tests:
+          - not_null
+        
+      - name: amount_received
+        description: "Amount customer sent to a merchant"
+        tests:
+          - not_null
+
+      - name: payment_method
+        description: "Method customer used to make payment"
+        tests:
+          - not_null
+
+      - name: transaction_status
+        description: "Status of transaction"
+        tests:
+          - not_null
+
+      - name: created_at
+        description: "Transaction creation timestamp"
+
+      - name: updated_at
+        description: "Transaction update timestamp"
+
+
+  - name: fct_merchant_daily_revenue
+    description: "This table contains aggregated facts of daily merchant revenue"
+    columns:
+      - name: merchant_id
+        description: "Unique identifier for a merchant"
+
+      - name: merchant_name
+        description: "Name of merchant"
+
+      - name: merchant_country
+        description: "Originating country of merchant"
+ 
+      - name: total_received_payment
+        description: "Name of merchant"
+
+      - name: created_at
+        description: "Aggreation date"
+
+
+  - name: fct_merchant_monthly_revenue
+    description: "This table contains aggregated facts of monthly merchant revenue"
+    columns:
+      - name: merchant_id
+        description: "Unique identifier for a merchant"
+
+      - name: merchant_name
+        description: "Name of merchant"
+
+      - name: merchant_country
+        description: "Originating country of merchant"
+ 
+      - name: total_received_payment
+        description: "Name of merchant"
+
+      - name: created_at
+        description: "Aggreation date"
+
+
+  - name: fct_top_customer_payments
+    description: "This table contains aggregated facts of top customer payments"
+    columns:
+      - name: customer_id
+        description: "Unique identifier for a customer"
+
+      - name: customer_name
+        description: "Name of customer"
+
+      - name: total_transactions
+        description: "Total transactions performed"
+
+      - name: total_amount_paid
+        description: "Total amount paid"
+
+
+      
+
+
+

@@ -1,0 +1,44 @@
+default_environment: dev
+
+project_id: transaction_elt_project_002
+
+environments:
+  - name: dev
+
+plugins:
+  extractors:
+    - name: tap-postgres
+      variant: meltanolabs
+      config:
+        host: source_postgres
+        port: 5432
+        user: postgres
+        database: source_db
+        password: ${SOURCE_POSTGRES_PASSWORD}
+        filter_schemas: ["public"]
+      select:
+        - "public-*"
+      metadata:
+        public-merchants:
+          replication-method: INCREMENTAL
+          replication-key: updated_at
+        public-customers:
+          replication-method: INCREMENTAL
+          replication-key: updated_at
+        public-merchant_balance_history:
+          replication-method: INCREMENTAL
+          replication-key: id
+        public-merchant_transactions:
+          replication-method: INCREMENTAL
+          replication-key: updated_at
+
+  loaders:
+    - name: target-postgres
+      variant: meltanolabs
+      config:
+        host: destination_postgres
+        port: 5432
+        user: postgres
+        password: ${DESTINATION_POSTGRES_PASSWORD}
+        database: destination_db
+        default_target_schema: public
